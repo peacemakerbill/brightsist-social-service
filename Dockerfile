@@ -8,7 +8,7 @@ RUN mvn -B -q -DskipTests package
 FROM eclipse-temurin:21-jre
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ghostscript && apt-get clean
 WORKDIR /app
-COPY --from=build /build/target/brightforth-social-service-1.0.0.jar app.jar
+COPY --from=build /build/target/brightsist-social-service-1.0.0.jar app.jar
 RUN mkdir -p /data && chown 65534:65534 /data
 USER 65534
 ENV PORT=9102

@@ -1,5 +1,5 @@
 services:
-  brightforth-social-service:
+  brightsist-social-service:
     build:
       context: ..
     env_file:

@@ -4,7 +4,7 @@
 
 How to read the tables:
 
-- **Access** says who may call the route. *Public* needs no sign-in. *Signed in* needs a bearer token from the auth service. A role name (for example `ADMIN` or `MODERATOR`) needs a token that carries it. *Internal* is for other Brightforth services and needs the `X-Internal-Api-Key` header.
+- **Access** says who may call the route. *Public* needs no sign-in. *Signed in* needs a bearer token from the auth service. A role name (for example `ADMIN` or `MODERATOR`) needs a token that carries it. *Internal* is for other BrightSist services and needs the `X-Internal-Api-Key` header.
 - **Body** lists the top-level fields of a JSON request. Routes that take a file use `multipart/form-data` and say so.
 - A path part in braces, such as `{userId}`, is replaced by an id. A query parameter shows its default in brackets, and optional ones say so.
 
@@ -113,7 +113,7 @@ How to read the tables:
 | Method | Path | Access | What it does | Body |
 |---|---|---|---|---|
 | `GET` | `/api/v1/people/cards` | signed in | The name, username, pictures, headline and follower count of up to 60 people, for lists the app already has ids for. Query `ids`. |  |
-| `GET` | `/api/v1/people/suggested` | signed in | People on Brightforth: everyone except you, the people closest to you first (same city, then region, then country). Query `limit` [12] (optional). Query `offset` [0] (optional). |  |
+| `GET` | `/api/v1/people/suggested` | signed in | People on BrightSist: everyone except you, the people closest to you first (same city, then region, then country). Query `limit` [12] (optional). Query `offset` [0] (optional). |  |
 
 ## Posts
 

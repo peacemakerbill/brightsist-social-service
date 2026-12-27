@@ -8,11 +8,11 @@ spring:
       max-file-size: 510MB
       max-request-size: 540MB
   application:
-    name: brightforth-social-service
+    name: brightsist-social-service
   config:
     import: "optional:file:.env[.properties]"
   mongodb:
-    uri: ${MONGODB_URI:mongodb://localhost:27017/brightforth_social?replicaSet=rs0&directConnection=true}
+    uri: ${MONGODB_URI:mongodb://localhost:27017/brightsist_social?replicaSet=rs0&directConnection=true}
   data:
     mongodb:
       auto-index-creation: true
@@ -32,19 +32,19 @@ app:
 
 storage:
   mode: ${STORAGE_MODE:LOCAL}
-  root: ${STORAGE_ROOT:${user.home}/MyProjects/file-storage/BrightForth}/social
-  allowed-roots: ${STORAGE_ALLOWED_ROOTS:${STORAGE_ROOT:${user.home}/MyProjects/file-storage/BrightForth},${STORAGE_NETWORK_MOUNT_PATH:/mnt/brightforth}}
+  root: ${STORAGE_ROOT:${user.home}/MyProjects/file-storage/BrightSist}/social
+  allowed-roots: ${STORAGE_ALLOWED_ROOTS:${STORAGE_ROOT:${user.home}/MyProjects/file-storage/BrightSist},${STORAGE_NETWORK_MOUNT_PATH:/mnt/brightsist}}
   network:
     protocol: ${STORAGE_NETWORK_PROTOCOL:SMB}
     mount-path: ${STORAGE_NETWORK_MOUNT_PATH:}
-    directory: ${STORAGE_NETWORK_DIRECTORY:BrightForth}/social
+    directory: ${STORAGE_NETWORK_DIRECTORY:BrightSist}/social
     require-mount: ${STORAGE_NETWORK_REQUIRE_MOUNT:true}
 
 # The video editor needs ffmpeg and ffprobe on this machine.
 video:
   ffmpeg: ${FFMPEG_PATH:ffmpeg}
   ffprobe: ${FFPROBE_PATH:ffprobe}
-  work-dir: ${VIDEO_WORK_DIR:${java.io.tmpdir}/brightforth-video}
+  work-dir: ${VIDEO_WORK_DIR:${java.io.tmpdir}/brightsist-video}
 
 console:
   enabled: ${CONSOLE_ENABLED:true}

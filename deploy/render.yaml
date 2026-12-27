@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: brightforth-social-service
+    name: brightsist-social-service
     runtime: docker
     dockerfilePath: ./Dockerfile
     dockerContext: .
