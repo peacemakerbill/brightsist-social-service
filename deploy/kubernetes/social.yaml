@@ -32,7 +32,7 @@ spec:
             - {name: FUNDING_SERVICE_URL, value: "http://funding:9104"}
             - {name: WALLET_SERVICE_URL, value: "http://wallet:9105"}
             - {name: STORAGE_MODE, value: "LOCAL"}
-            - {name: STORAGE_ROOT, value: "/data/files"}
+            - {name: STORAGE_ROOT, value: "/data/files/social"}
             - {name: STORAGE_ALLOWED_ROOTS, value: "/data/files"}
             - {name: VIDEO_WORK_DIR, value: "/tmp/brightforth-video"}
           volumeMounts:
