@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.Principal;
 import java.util.Comparator;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -19,6 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,32 +35,49 @@ public class CompressController {
     private final Compressor compressor;
     private final Semaphore busy = new Semaphore(2);
 
-    public CompressController(@Value("${video.ffmpeg:ffmpeg}") String ffmpeg,
+    private final BackgroundJobs jobs;
+
+    public CompressController(BackgroundJobs jobs,
+                              @Value("${video.ffmpeg:ffmpeg}") String ffmpeg,
                               @Value("${video.ffprobe:ffprobe}") String ffprobe) {
+        this.jobs = jobs;
         this.compressor = new Compressor(ffmpeg, ffprobe);
     }
 
     @PostMapping("/api/v1/media/compress")
-    public ResponseEntity<Resource> compress(@RequestParam MultipartFile file,
-                                             @RequestParam(defaultValue = "0") long target) throws IOException {
+    public ResponseEntity<?> compress(Principal me, @RequestParam MultipartFile file,
+                                      @RequestParam(defaultValue = "0") long target,
+                                      @RequestHeader(value = "X-Background", required = false) String background) throws IOException {
         if (file.isEmpty() || file.getSize() > MOST) {
             throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Choose a file of up to 500 MB");
         }
+        jobs.room(me);
+        // The upload is gone once the request ends, so it is copied before any background work starts.
+        Path dir = Files.createTempDirectory("brightforth-compress");
+        try (InputStream in = file.getInputStream()) {
+            Files.copy(in, dir.resolve("source"), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            clear(dir);
+            throw e;
+        }
+        String name = file.getOriginalFilename();
+        return jobs.answer(me, background, () -> shrink(dir, name, target));
+    }
+
+    private ResponseEntity<Resource> shrink(Path dir, String name, long target) {
         try {
             if (!busy.tryAcquire(60, TimeUnit.SECONDS)) {
+                clear(dir);
                 throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Other files are being compressed. Try again shortly");
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            clear(dir);
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Try again shortly");
         }
-        Path dir = Files.createTempDirectory("brightforth-compress");
         boolean handedOver = false;
         try {
-            try (InputStream in = file.getInputStream()) {
-                Files.copy(in, dir.resolve("source"), StandardCopyOption.REPLACE_EXISTING);
-            }
-            Compressor.Made made = compressor.compress(dir, file.getOriginalFilename(), Math.max(0, target));
+            Compressor.Made made = compressor.compress(dir, name, Math.max(0, target));
             // The folder goes once the answer has been read.
             InputStream out = new java.io.FilterInputStream(Files.newInputStream(made.file())) {
                 @Override

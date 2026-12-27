@@ -37,6 +37,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -60,18 +61,22 @@ public class VideoEditController {
     private final Path work;
     private final UploadLimit limit;
     private final Semaphore busy = new Semaphore(2);
+    private final BackgroundJobs jobs;
 
     public VideoEditController(@Value("${video.ffmpeg:ffmpeg}") String ffmpeg,
                                @Value("${video.ffprobe:ffprobe}") String ffprobe,
                                @Value("${video.work-dir:${java.io.tmpdir}/brightforth-video}") String work,
-                               UploadLimit limit) {
+                               UploadLimit limit, BackgroundJobs jobs) {
+        this.jobs = jobs;
         this.limit = limit;
         this.studio = new VideoStudio(ffmpeg, ffprobe);
         this.work = Path.of(work);
     }
 
     @PostMapping("/open")
-    public Map<String, Object> open(Principal me, @RequestParam MultipartFile file) throws IOException {
+    public ResponseEntity<?> open(Principal me, @RequestParam MultipartFile file,
+                                  @RequestHeader(value = "X-Background", required = false) String background) throws IOException {
+        jobs.room(me);
         if (file.isEmpty() || file.getSize() > MOST_SOURCE) {
             throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Choose a video of up to 500 MB");
         }
@@ -89,12 +94,14 @@ public class VideoEditController {
         String job = newJob(me);
         Path dir = work.resolve(job);
         save(file, dir.resolve("source"));
-        turn();
-        try {
-            return read(job, dir);
-        } finally {
-            busy.release();
-        }
+        return jobs.answer(me, background, () -> {
+            turn();
+            try {
+                return ResponseEntity.ok(read(job, dir));
+            } finally {
+                busy.release();
+            }
+        });
     }
 
     /**
@@ -102,7 +109,9 @@ public class VideoEditController {
      * by semicolons, in the order they should play. An end of 0 means to the end.
      */
     @PostMapping("/assemble")
-    public Map<String, Object> assemble(Principal me, @RequestParam String parts) throws IOException {
+    public ResponseEntity<?> assemble(Principal me, @RequestParam String parts,
+                                      @RequestHeader(value = "X-Background", required = false) String background) throws IOException {
+        jobs.room(me);
         List<VideoStudio.Part> pieces = new ArrayList<>();
         double total = 0;
         for (String one : parts.split(";")) {
@@ -125,17 +134,19 @@ public class VideoEditController {
         }
         String job = newJob(me);
         Path dir = work.resolve(job);
-        turn();
-        try {
-            Path out = studio.join(dir, pieces);
-            Files.move(out, dir.resolve("source"), StandardCopyOption.REPLACE_EXISTING);
-            return read(job, dir);
-        } catch (IOException e) {
-            log.warn("Could not join videos: {}", e.getMessage());
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Those videos could not be joined");
-        } finally {
-            busy.release();
-        }
+        return jobs.answer(me, background, () -> {
+            turn();
+            try {
+                Path out = studio.join(dir, pieces);
+                Files.move(out, dir.resolve("source"), StandardCopyOption.REPLACE_EXISTING);
+                return ResponseEntity.ok(read(job, dir));
+            } catch (IOException e) {
+                log.warn("Could not join videos: {}", e.getMessage());
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Those videos could not be joined");
+            } finally {
+                busy.release();
+            }
+        });
     }
 
     /** The sound of an opened video, for the preview. The job id is long and random, and works for two hours. */
@@ -203,7 +214,7 @@ public class VideoEditController {
     }
 
     @PostMapping("/render")
-    public ResponseEntity<Resource> render(Principal me, @RequestParam String job,
+    public ResponseEntity<?> render(Principal me, @RequestParam String job,
                                            @RequestParam(defaultValue = "0") double start,
                                            @RequestParam(defaultValue = "0") double end,
                                            @RequestParam(defaultValue = "1") double speed,
@@ -225,7 +236,9 @@ public class VideoEditController {
                                            @RequestParam(required = false) List<MultipartFile> layers,
                                            @RequestParam(required = false) String times,
                                            @RequestParam(defaultValue = "false") boolean gif,
-                                           @RequestParam(required = false) MultipartFile music) throws IOException {
+                                           @RequestParam(required = false) MultipartFile music,
+                                           @RequestHeader(value = "X-Background", required = false) String background) throws IOException {
+        jobs.room(me);
         Path dir = jobOf(me, job);
         String[] facts = Files.readString(dir.resolve("facts")).split(" ");
         double seconds = Double.parseDouble(facts[2]);
@@ -251,23 +264,27 @@ public class VideoEditController {
             song = "music";
         }
         List<VideoStudio.Layer> timed = layers(dir, layers, times);
-        turn();
-        try {
-            Path out = studio.render(dir, "source", Integer.parseInt(facts[0]), Integer.parseInt(facts[1]),
-                    Boolean.parseBoolean(facts[3]), plan, top1, song, limit.bytes(MOST_OUTPUT), timed);
-            // A GIF is a picture, so it also has to fit the picture limit.
-            if (gif) out = studio.gif(dir, limit.bytes(Images.MAX_BYTES));
-            Files.setLastModifiedTime(dir, FileTime.from(Instant.now()));
-            return ResponseEntity.ok().contentType(MediaType.parseMediaType(gif ? "image/gif" : "video/mp4"))
-                    .body(new FileSystemResource(out));
-        } catch (IOException e) {
-            log.warn("Could not render a video: {}", e.getMessage());
-            String why = e.getMessage() != null && !e.getMessage().startsWith("ffmpeg") ? e.getMessage()
-                    : "The video could not be processed";
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, why);
-        } finally {
-            busy.release();
-        }
+        String drawing = top1;
+        String sound = song;
+        return jobs.answer(me, background, () -> {
+            turn();
+            try {
+                Path out = studio.render(dir, "source", Integer.parseInt(facts[0]), Integer.parseInt(facts[1]),
+                        Boolean.parseBoolean(facts[3]), plan, drawing, sound, limit.bytes(MOST_OUTPUT), timed);
+                // A GIF is a picture, so it also has to fit the picture limit.
+                if (gif) out = studio.gif(dir, limit.bytes(Images.MAX_BYTES));
+                Files.setLastModifiedTime(dir, FileTime.from(Instant.now()));
+                return ResponseEntity.ok().contentType(MediaType.parseMediaType(gif ? "image/gif" : "video/mp4"))
+                        .body(new FileSystemResource(out));
+            } catch (IOException e) {
+                log.warn("Could not render a video: {}", e.getMessage());
+                String why = e.getMessage() != null && !e.getMessage().startsWith("ffmpeg") ? e.getMessage()
+                        : "The video could not be processed";
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, why);
+            } finally {
+                busy.release();
+            }
+        });
     }
 
     /** Saves the timed pictures and reads their times, given as "from-to" for each, separated by semicolons. */
