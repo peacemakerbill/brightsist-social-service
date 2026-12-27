@@ -11,6 +11,9 @@
     },
     {
       "name": "console"
+    },
+    {
+      "name": "video"
     }
   ],
   "properties": [
@@ -76,6 +79,23 @@
       "name": "STORAGE_NETWORK_PROTOCOL",
       "type": "java.lang.String",
       "description": "NETWORK mode: SMB, NFS and so on. Only used in the message shown when the share is missing. Env: STORAGE_NETWORK_PROTOCOL."
+    },
+    {
+      "name": "video.ffmpeg",
+      "type": "java.lang.String",
+      "description": "The ffmpeg program used by the video editor. Env: FFMPEG_PATH.",
+      "defaultValue": "ffmpeg"
+    },
+    {
+      "name": "video.ffprobe",
+      "type": "java.lang.String",
+      "description": "The ffprobe program used by the video editor. Env: FFPROBE_PATH.",
+      "defaultValue": "ffprobe"
+    },
+    {
+      "name": "video.work-dir",
+      "type": "java.lang.String",
+      "description": "Folder for files while a video is being edited. Env: VIDEO_WORK_DIR."
     }
   ]
 }

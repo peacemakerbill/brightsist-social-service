@@ -71,7 +71,7 @@ public class VideoEditController {
     }
 
     @PostMapping("/open")
-    public Map<String, Object> open(Principal me, @RequestParam("file") MultipartFile file) throws IOException {
+    public Map<String, Object> open(Principal me, @RequestParam MultipartFile file) throws IOException {
         if (file.isEmpty() || file.getSize() > MOST_SOURCE) {
             throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Choose a video of up to 500 MB");
         }
@@ -150,7 +150,7 @@ public class VideoEditController {
 
     /** Music chosen for a video, kept so that the preview can play it. */
     @PostMapping("/{job}/music")
-    public Map<String, Object> music(Principal me, @PathVariable String job, @RequestParam("file") MultipartFile file)
+    public Map<String, Object> music(Principal me, @PathVariable String job, @RequestParam MultipartFile file)
             throws IOException {
         Path dir = jobOf(me, job);
         if (file.isEmpty() || file.getSize() > MOST_MUSIC || !isAudio(file)) {

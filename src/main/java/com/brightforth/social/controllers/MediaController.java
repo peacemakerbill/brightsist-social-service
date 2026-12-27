@@ -62,7 +62,7 @@ public class MediaController {
     }
 
     @PostMapping
-    public Map<String, Object> upload(Principal me, @RequestParam("file") MultipartFile file) throws IOException {
+    public Map<String, Object> upload(Principal me, @RequestParam MultipartFile file) throws IOException {
         if (file.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a picture or a video to upload");
         byte[] head;
         try (InputStream in = file.getInputStream()) {

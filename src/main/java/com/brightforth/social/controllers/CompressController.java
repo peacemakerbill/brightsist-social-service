@@ -39,7 +39,7 @@ public class CompressController {
     }
 
     @PostMapping("/api/v1/media/compress")
-    public ResponseEntity<Resource> compress(@RequestParam("file") MultipartFile file,
+    public ResponseEntity<Resource> compress(@RequestParam MultipartFile file,
                                              @RequestParam(defaultValue = "0") long target) throws IOException {
         if (file.isEmpty() || file.getSize() > MOST) {
             throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Choose a file of up to 500 MB");
