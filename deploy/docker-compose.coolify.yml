@@ -6,6 +6,11 @@ services:
       - env/production.env
     environment:
       PORT: "9102"
+      STORAGE_ROOT: /data/files
+    volumes:
+      - files:/data
     expose:
       - "9102"
     restart: unless-stopped
+volumes:
+  files:
